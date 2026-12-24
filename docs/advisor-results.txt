@@ -1,0 +1,20 @@
+customresourcedefinition.apiextensions.k8s.io/podgroups.scheduling.example.com created
+customresourcedefinition.apiextensions.k8s.io/queuepolicies.scheduling.example.com created
+node/worker1 created
+node/worker2 created
+node/worker3 created
+node/worker4 created
+priorityclass.scheduling.k8s.io/high created
+pod/victim-1 created
+pod/victim-1 patched
+pod/victim-2 created
+pod/victim-2 patched
+pod/urgent created
+== advisor events
+REASON             MSG
+PreemptionAdvice   on worker1, stopping default/victim-1 would free enough GPUs
+== pods (nothing may be evicted)
+NAME       READY   STATUS    RESTARTS   AGE
+urgent     0/1     Pending   0          25s
+victim-1   0/1     Pending   0          25s
+victim-2   0/1     Pending   0          25s

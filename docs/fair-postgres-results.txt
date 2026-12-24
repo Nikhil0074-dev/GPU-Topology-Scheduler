@@ -1,0 +1,22 @@
+customresourcedefinition.apiextensions.k8s.io/podgroups.scheduling.example.com created
+customresourcedefinition.apiextensions.k8s.io/queuepolicies.scheduling.example.com created
+node/worker1 created
+node/worker2 created
+node/worker3 created
+node/worker4 created
+== one 8-GPU slot left: a-2 is older, but queue b holds less
+POD   NODE
+a-1   worker1
+a-2   <none>
+b-1   worker2
+0/4 nodes are available: waiting for queue b, which has a smaller share. preemption: 0/4 nodes are available: 4 No preemption victims found for incoming pod.
+== events
+MSG
+worker1: total 100 (NVLink 100, thermal 100, packing 100, locality -1; -1 = n/a)
+worker2: only feasible node, not scored
+== api
+[{"id":"1286a210-9535-4efb-a03f-a3e26c816214","time":"2026-12-24T08:26:42Z","pod":"default/a-1","decision":"worker1: total 100 (NVLink 100, thermal 100, packing 100, locality -1; -1 = n/a)"},{"id":"393a9cf9-2fe0-4f80-8c03-3039fa376fe4","time":"2026-12-24T08:26:50Z","pod":"default/b-1","decision":"worker2: only feasible node, not scored"}]
+
+== rows in PostgreSQL
+default/a-1|worker1: total 100 (NVLink 100, thermal 100, packing 100, locality -1; -1 = n/a)
+default/b-1|worker2: only feasible node, not scored

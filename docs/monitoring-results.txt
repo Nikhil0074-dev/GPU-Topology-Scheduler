@@ -1,0 +1,10 @@
+customresourcedefinition.apiextensions.k8s.io/podgroups.scheduling.example.com created
+customresourcedefinition.apiextensions.k8s.io/queuepolicies.scheduling.example.com created
+node/worker1 created
+node/worker2 created
+node/worker3 created
+node/worker4 created
+== samples
+{} => 32 @[1798099637.989]
+== firing alerts
+{alertname="GPULowThermalHeadroom", node="worker3"} => 8 @[1798099638.015]

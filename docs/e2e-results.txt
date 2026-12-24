@@ -1,0 +1,48 @@
+customresourcedefinition.apiextensions.k8s.io/podgroups.scheduling.example.com created
+customresourcedefinition.apiextensions.k8s.io/queuepolicies.scheduling.example.com created
+node/worker1 created
+node/worker2 created
+node/worker3 created
+node/worker4 created
+== single + MIG
+pod/train-8gpu created
+pod/infer-mig created
+POD          NODE
+infer-mig    worker4
+train-8gpu   worker1
+MSG
+worker4: only feasible node, not scored
+worker1: total 100 (NVLink 100, thermal 100, packing 100, locality -1; -1 = n/a)
+== gang of 2
+podgroup.scheduling.example.com/two created
+pod/two-1 created
+pod/two-2 created
+POD     NODE
+two-1   worker2
+two-2   worker1
+== gang of 3 (only two nodes fit)
+podgroup.scheduling.example.com/three created
+pod/three-1 created
+pod/three-2 created
+pod/three-3 created
+POD       NODE
+three-1   <none>
+three-2   <none>
+three-3   <none>
+0/4 nodes are available: 1 thermal headroom below 12 C, 3 Insufficient nvidia.com/gpu. preemption: 0/4 nodes are available: 4 No preemption victims found for incoming pod.
+0/4 nodes are available: 1 thermal headroom below 12 C, 3 Insufficient nvidia.com/gpu. preemption: 0/4 nodes are available: 4 No preemption victims found for incoming pod.
+0/1 nodes are available: 1 rejected due to timeout after waiting 20s at plugin GPUTopology.
+0/4 nodes are available: PodGroup needs 2 pods, 1 exist. preemption: 0/4 nodes are available: 4 No preemption victims found for incoming pod.
+== queue quota of 8 GPUs, two 8-GPU pods
+queuepolicy.scheduling.example.com/research created
+pod/q-1 created
+pod/q-2 created
+POD   NODE
+q-1   worker1
+q-2   <none>
+0/4 nodes are available: queue research quota exceeded: 8 used, 8 needed, limit 8. preemption: 0/4 nodes are available: 4 No preemption victims found for incoming pod.
+== saved history
+[{"id":"1761fda3-3703-4717-a82e-68a1cf5e4bc7","time":"2026-12-24T08:17:35Z","pod":"default/infer-mig","decision":"worker4: only feasible node, not scored"},{"id":"b442ee2d-5b5c-4e6b-b272-f6e2085eaa45","time":"2026-12-24T08:17:35Z","pod":"default/train-8gpu","decision":"worker1: total 100 (NVLink 100, thermal 100, packing 100, locality -1; -1 = n/a)"},{"id":"6efb7c7d-72d2-4787-b412-2121c2e1bfc4","time":"2026-12-24T08:17:45Z","pod":"default/two-1","decision":"worker2: only feasible node, not scored"},{"id":"f4dc8bf7-f54e-4c94-9e13-3b6d6cdaf0c5","time":"2026-12-24T08:17:45Z","pod":"default/two-2","decision":"worker1: total 100 (NVLink 100, thermal 100, packing 100, locality 100; -1 = n/a)"},{"id":"ed471db4-94d3-429b-b077-298df722eba6","time":"2026-12-24T08:18:26Z","pod":"default/q-1","decision":"worker1: total 100 (NVLink 100, thermal 100, packing 100, locality -1; -1 = n/a)"}]
+
+== errors
+sch.log:E1224 08:18:23.572012     855 schedule_one.go:1106] "Error updating pod" err="pods \"three-2\" not found" pod="default/three-2"
