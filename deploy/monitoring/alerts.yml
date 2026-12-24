@@ -1,0 +1,15 @@
+groups:
+  - name: gpu
+    rules:
+      - alert: GPULowThermalHeadroom
+        expr: gpu_thermal_headroom_celsius < 12
+        for: 30s
+        annotations: {summary: "GPU {{ $labels.gpu }} on {{ $labels.node }} has low thermal headroom"}
+      - alert: GPUNVLinkDown
+        expr: nvlink_link_status == 0
+        for: 30s
+        annotations: {summary: "NVLink down on {{ $labels.node }} GPU {{ $labels.gpu }}"}
+      - alert: GPUExporterDown
+        expr: up{job="gpu-exporter"} == 0
+        for: 1m
+        annotations: {summary: "GPU exporter is not responding"}

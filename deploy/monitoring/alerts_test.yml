@@ -1,0 +1,13 @@
+rule_files: [alerts.yml]
+evaluation_interval: 5s
+tests:
+  - interval: 5s
+    input_series:
+      - {series: 'gpu_thermal_headroom_celsius{node="n",gpu="0"}', values: '2x20'}
+      - {series: 'gpu_thermal_headroom_celsius{node="ok",gpu="0"}', values: '21x20'}
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: GPULowThermalHeadroom
+        exp_alerts:
+          - exp_labels: {node: n, gpu: "0"}
+            exp_annotations: {summary: "GPU 0 on n has low thermal headroom"}

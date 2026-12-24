@@ -1,0 +1,24 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: podgroups.scheduling.example.com
+spec:
+  group: scheduling.example.com
+  scope: Namespaced
+  names: {kind: PodGroup, plural: podgroups, singular: podgroup}
+  versions:
+    - name: v1alpha1
+      served: true
+      storage: true
+      schema:
+        openAPIV3Schema:
+          type: object
+          properties:
+            spec:
+              type: object
+              required: [minAvailable]
+              properties:
+                minAvailable: {type: integer, minimum: 1}
+                queue: {type: string}
+                priority: {type: integer}
+                scheduleTimeoutSeconds: {type: integer}

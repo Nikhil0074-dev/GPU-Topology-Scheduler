@@ -1,0 +1,91 @@
+{{- $ns := .Release.Namespace }}
+{{- $apps := list "scheduler" "controller" "api" }}
+{{- if .Values.mockExporter }}{{ $apps = append $apps "exporter" }}{{ end }}
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: gts-config}
+data:
+  config.yaml: |
+    apiVersion: kubescheduler.config.k8s.io/v1
+    kind: KubeSchedulerConfiguration
+    leaderElection: {leaderElect: true, resourceName: gpu-topology-scheduler, resourceNamespace: {{ $ns }}}
+    profiles:
+      - schedulerName: gpu-topology-scheduler
+        plugins:
+          multiPoint:
+            enabled: [{name: GPUTopology, weight: 10}]
+          queueSort:
+            enabled: [{name: GPUTopology}]
+            disabled: [{name: "*"}]
+        pluginConfig:
+          - name: GPUTopology
+            args: {minHeadroomC: {{ .Values.minHeadroomC }}}
+{{- range $apps }}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: gts-{{ . }}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: gts-{{ . }}}
+spec:
+  replicas: {{ if eq . "scheduler" }}2{{ else }}1{{ end }}
+  selector: {matchLabels: {app: gts-{{ . }}}}
+  template:
+    metadata: {labels: {app: gts-{{ . }}}}
+    spec:
+      serviceAccountName: gts-{{ . }}
+      containers:
+        - name: {{ . }}
+          image: {{ $.Values.image }}
+          command: [{{ . }}]
+          {{- if eq . "scheduler" }}
+          args: [--config=/etc/gts/config.yaml]
+          volumeMounts: [{name: config, mountPath: /etc/gts}]
+      volumes: [{name: config, configMap: {name: gts-config}}]
+          {{- end }}
+{{- end }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: {name: gts-scheduler}
+rules:
+  - {apiGroups: [scheduling.example.com], resources: [podgroups, queuepolicies], verbs: [get]}
+  - {apiGroups: [coordination.k8s.io], resources: [leases], verbs: [get, create, update]}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: {name: gts-controller}
+rules:
+  - {apiGroups: [""], resources: [nodes, pods], verbs: [list]}
+  - {apiGroups: [""], resources: [events], verbs: [create, patch]}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: {name: gts-api}
+rules:
+  - {apiGroups: [""], resources: [nodes, pods, events], verbs: [list]}
+  - {apiGroups: [scheduling.example.com], resources: [queuepolicies, podgroups], verbs: [list]}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: {name: gts-exporter}
+rules:
+  - {apiGroups: [""], resources: [nodes], verbs: [get, list, patch]}
+  - {apiGroups: [""], resources: [nodes/status], verbs: [patch]}
+{{- range list "scheduler:gts-scheduler" "scheduler:system:kube-scheduler" "scheduler:system:volume-scheduler" "controller:gts-controller" "api:gts-api" "exporter:gts-exporter" }}
+{{- $p := splitn ":" 2 . }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: {name: "gts-{{ $p._0 }}-{{ $p._1 | replace ":" "-" }}"}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: "{{ $p._1 }}"}
+subjects: [{kind: ServiceAccount, name: gts-{{ $p._0 }}, namespace: {{ $ns }}}]
+{{- end }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: gts-auth-reader, namespace: kube-system}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: extension-apiserver-authentication-reader}
+subjects: [{kind: ServiceAccount, name: gts-scheduler, namespace: {{ $ns }}}]

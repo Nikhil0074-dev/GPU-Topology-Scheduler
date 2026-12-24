@@ -1,0 +1,3 @@
+apiVersion: v2
+name: gpu-topology-scheduler
+version: 0.8.0
