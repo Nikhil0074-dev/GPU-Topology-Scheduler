@@ -1,0 +1,126 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GPU Topology Dashboard</title>
+<style>
+:root{color-scheme:dark;--steel:linear-gradient(#e4e7ea,#aab0b7 45%,#8d949c 55%,#c3c8cd);--ink:#15181c}
+*{box-sizing:border-box}
+body{margin:auto;max-width:920px;padding:20px;font:15px "Helvetica Neue",Arial,sans-serif;color:#e8eaec;
+ background:radial-gradient(ellipse at top,#3a4047,#14161a 70%) fixed}
+h1,h2{font-weight:600;letter-spacing:.01em;text-shadow:0 2px 3px #000}
+.unit,.panel{border-radius:6px;padding:10px 26px;margin-bottom:12px;position:relative;
+ background:repeating-linear-gradient(90deg,#fff1 0 1px,#0001 1px 3px),linear-gradient(#484e55,#24282d 8%,#2e333a 92%,#111);
+ box-shadow:0 10px 18px #000a,inset 0 1px #fff5,inset 0 -2px #000}
+.unit::before,.unit::after{content:"";position:absolute;top:calc(50% - 6px);width:12px;height:12px;border-radius:50%;
+ background:linear-gradient(45deg,transparent 42%,#333 43% 57%,transparent 58%),radial-gradient(circle at 35% 30%,#fff,#777 60%,#333);box-shadow:0 1px 2px #000}
+.unit::before{left:7px}.unit::after{right:7px}
+.plate{display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:6px 10px;border-radius:3px;color:var(--ink);
+ background:var(--steel);box-shadow:inset 0 1px #fff,0 2px 4px #000}
+.plate span{flex:1;text-shadow:0 1px #fff8}
+.led{width:12px;height:12px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#eafff0,#2fe36b 40%,#0a6b2c);box-shadow:0 0 10px 2px #2fe36b}
+.alarm .led{background:radial-gradient(circle at 35% 30%,#fff0ee,#ff4536 40%,#7a0d05);box-shadow:0 0 12px 3px #ff4536}
+.bay{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;padding:8px;margin-top:8px;background:#08090b;border-radius:4px;box-shadow:inset 0 4px 10px #000,0 1px #fff3}
+.card{height:74px;display:flex;align-items:flex-end;justify-content:center;padding-bottom:5px;border-radius:3px;border-bottom:5px solid #c9a227;
+ background:repeating-linear-gradient(90deg,#d7dbe0 0 2px,#6d747c 3px,#23272c 5px);box-shadow:inset 0 8px 8px #fff3,inset 0 -20px 16px #000a,0 3px 5px #000}
+.lcd,.screen{font-family:"DS-Digital","Courier New",monospace;color:#7dffc0;text-shadow:0 0 6px #2fe39b;
+ background:linear-gradient(160deg,#17372c,#06140f 60%);box-shadow:inset 0 2px 6px #000,0 1px #fff4;border-radius:3px}
+.lcd{padding:2px 4px;font-weight:700}
+.bad .lcd{color:#ff8a7d;text-shadow:0 0 6px #ff4536;background:#2a0b08}
+.screen{padding:10px 14px;min-height:42px}
+input[type=number],input[type=password]{min-width:4.5em;padding:7px;border:0;font:700 18px "Courier New",monospace;color:#ffc24d;background:#130d02;border-radius:4px;box-shadow:inset 0 3px 7px #000,0 1px #fff6}
+button,select{padding:9px 18px;border:1px solid #111;border-radius:6px;color:var(--ink);font-weight:700;background:var(--steel);box-shadow:inset 0 1px #fff,0 4px 0 #4a5057,0 7px 9px #000a;cursor:pointer}
+button:active{transform:translateY(4px);box-shadow:inset 0 2px 5px #0006,0 0 #4a5057}
+.sw{display:flex;gap:6px;align-items:center;font-weight:700}
+.sw input{appearance:none;width:44px;height:22px;border-radius:11px;margin:0;cursor:pointer;background:radial-gradient(circle at 11px 11px,#fff,#999 9px,transparent 10px),#333;box-shadow:inset 0 2px 5px #000}
+.sw input:checked{background:radial-gradient(circle at 33px 11px,#fff,#999 9px,transparent 10px),#c0271b}
+:focus-visible{outline:3px solid #ffc24d;outline-offset:3px}
+table{width:100%;border-collapse:collapse}td{padding:5px 8px;border-bottom:1px solid #7dffc033;vertical-align:top}
+@media(max-width:600px){.bay{grid-template-columns:repeat(4,1fr)}}
+@media(prefers-reduced-motion:reduce){button:active{transform:none}}
+</style>
+<h1>GPU Cluster</h1>
+<p>API token (only if the server has one) <input id="token" type="password" autocomplete="off"></p>
+<div id="nodes"></div>
+<h2>Simulate a job</h2>
+<div class="panel">
+<p>Pods <input style="width:4.5em" id="pods" type="number" value="2" min="1"> GPUs per pod <input style="width:4.5em" id="gpus" type="number" value="8" min="1">
+Min headroom <input style="width:4.5em" id="min" type="number" value="12" min="1"> °C
+<br><br><label><input id="custom" type="checkbox"> Custom weights</label>
+ nvlink <input id="w_nvlink" type="number" min="0" value="30" style="width:4.5em"> locality <input id="w_locality" type="number" min="0" value="35" style="width:4.5em"> thermal <input id="w_thermal" type="number" min="0" value="15" style="width:4.5em"> packing <input id="w_packing" type="number" min="0" value="10" style="width:4.5em"><br><br>
+<button id="run">Run simulation</button></p>
+<p>Fault applied to switched nodes <select id="fault"><option value="hot">overheating</option><option value="down">hardware failure</option></select></p>
+</div>
+<div class="screen"><p id="out">Press Run simulation.</p><p id="base"></p><table><tbody id="why"></tbody></table></div>
+<h2>Saved placements</h2>
+<div class="panel"><table><tbody id="saved"></tbody></table></div>
+<h2>Run history</h2>
+<div class="panel"><table><tbody id="history"></tbody></table><p><button id="export">Export report (JSON)</button></p></div>
+<script>
+const $ = id => document.getElementById(id);
+const broken = new Set();
+$('token').value = sessionStorage.getItem('token') || '';
+$('token').onchange = () => { sessionStorage.setItem('token', $('token').value); load(); saved(); };
+const api = (url, options = {}) => fetch(url, {...options,
+  headers: $('token').value ? {Authorization: 'Bearer ' + $('token').value} : {}});
+const runs = [];
+const row = values => {
+  const tr = document.createElement('tr');
+  values.forEach(v => tr.insertCell().append(v));
+  return tr;
+};
+async function load() {
+  const r = await api('/api/v1/topology/nodes');
+  if (!r.ok) { $('out').textContent = await r.text(); return; }
+  $('nodes').replaceChildren(...(await r.json()).map(n => {
+    const el = (tag, cls, text = '') => { const e = document.createElement(tag); e.className = cls; e.textContent = text; return e; };
+    const h = Math.min(...n.inventory.gpus.map(g => g.limitC - g.tempC));
+    const unit = el('section', 'unit' + (h < 12 ? ' alarm' : ''));
+    const plate = el('div', 'plate');
+    plate.append(el('i', 'led'), el('b', '', n.name), el('span', '', `${n.inventory.leaf}, ${n.used} of ${n.inventory.gpus.length} GPUs used, ${h} °C headroom`));
+    const bay = el('div', 'bay');
+    n.inventory.gpus.forEach(g => {
+      const card = el('div', 'card' + (g.limitC - g.tempC < 12 || !g.healthy ? ' bad' : ''));
+      card.title = g.uuid;
+      card.append(el('span', 'lcd', g.tempC + '°'));
+      bay.append(card);
+    });
+    const sw = el('label', 'sw', 'Break ');
+    const box = el('input', '');
+    box.type = 'checkbox'; box.checked = broken.has(n.name);
+    box.setAttribute('aria-label', 'Break ' + n.name);
+    box.onchange = () => box.checked ? broken.add(n.name) : broken.delete(n.name);
+    sw.append(box); plate.append(sw); unit.append(plate, bay);
+    return unit;
+  }));
+}
+$('run').onclick = async () => {
+  const body = {job: {name: 'job', pods: +$('pods').value, gpus: +$('gpus').value, minHeadroom: +$('min').value}};
+  body[$('fault').value] = [...broken];
+  if ($('custom').checked) body.job.weights = Object.fromEntries(['nvlink', 'locality', 'thermal', 'packing'].map(k => [k, +$('w_' + k).value]));
+  const r = await api('/api/v1/simulate', {method: 'POST', body: JSON.stringify(body)});
+  if (!r.ok) { $('out').textContent = await r.text(); return; }
+  const x = await r.json();
+  $('out').textContent = 'Topology scheduler: ' + (x.result.reason ||
+    x.result.nodes.map((n, i) => `${n} (score ${x.result.scores[i]})`).join(', '));
+  $('base').textContent = `First-fit baseline: ${x.baseline.join(', ') || 'nothing'}. Fragmentation before the job: ${x.fragmentation.toFixed(2)}`;
+  runs.push({time: new Date().toISOString(), request: body, response: x});
+  $('history').prepend(row([`#${runs.length}`, `${body.job.pods} x ${body.job.gpus} GPUs, ${body.job.minHeadroom} °C`,
+    x.result.reason ? 'not placed' : x.result.nodes.join(', '), `${x.capacity} such jobs fit`]));
+  $('why').replaceChildren(...x.nodes.map(v => row([v.node, v.result])));
+};
+$('export').onclick = () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(runs, null, 2)], {type: 'application/json'}));
+  a.download = 'simulation-report.json';
+  a.click();
+  URL.revokeObjectURL(a.href);
+};
+async function saved() {
+  const r = await api('/api/v1/placements');
+  if (!r.ok) return;
+  const list = (await r.json()).slice(-10).reverse();
+  $('saved').replaceChildren(...(list.length ? list.map(p => row([new Date(p.time).toLocaleTimeString(), p.pod, p.decision]))
+    : [row(['None yet. Placements are recorded in live mode only.'])]));
+}
+load(); saved(); setInterval(() => { load(); saved(); }, 5000);
+</script>
