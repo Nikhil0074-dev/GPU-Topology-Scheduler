@@ -1,0 +1,17 @@
+apiVersion: kubescheduler.config.k8s.io/v1
+kind: KubeSchedulerConfiguration
+clientConnection:
+  kubeconfig: /tmp/gts.kubeconfig
+leaderElection:
+  leaderElect: false
+profiles:
+  - schedulerName: gpu-topology-scheduler
+    plugins:
+      multiPoint:
+        enabled: [{name: GPUTopology, weight: 10}]
+      queueSort:
+        enabled: [{name: GPUTopology}]
+        disabled: [{name: "*"}]
+    pluginConfig:
+      - name: GPUTopology
+        args: {minHeadroomC: 12}
